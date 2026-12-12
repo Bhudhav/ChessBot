@@ -1,0 +1,13 @@
+{
+  "player": "Gukesh",
+  "db_path": "data/trainer.db",
+  "max_plies": 16,
+  "half_life_days": 180,
+  "min_count": 1,
+  "holdout_games": 10,
+  "tune_grid": {
+    "half_life_days": [null, 365, 180, 90, 30],
+    "max_plies": [8, 12, 16, 20]
+  },
+  "claude_model": "claude-sonnet-5-5"
+}
