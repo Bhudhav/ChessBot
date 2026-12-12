@@ -22,7 +22,7 @@ def main(argv=None):
     sub.add_parser("score", help="held-out hit rate with the current settings")
     s = sub.add_parser("show", help="print the main lines"); s.add_argument("--color", default="white"); s.add_argument("--limit", type=int, default=15)
     s = sub.add_parser("analyse", help="Stockfish on the main lines"); s.add_argument("--stockfish", required=True); s.add_argument("--color", default="white"); s.add_argument("--depth", type=int, default=18)
-    s = sub.add_parser("lessons", help="write verified lessons with Claude"); s.add_argument("--color", default="white"); s.add_argument("--limit", type=int, default=5)
+    s = sub.add_parser("lessons", help="write verified lessons (Gemini or Claude, see config.json)"); s.add_argument("--color", default="white"); s.add_argument("--limit", type=int, default=5)
     s = sub.add_parser("drill", help="practise"); s.add_argument("--color", default="white")
     a = p.parse_args(argv)
 
@@ -87,14 +87,14 @@ def main(argv=None):
         con.commit()
 
     elif a.cmd == "lessons":
-        from .coach import make_client, write_lesson
-        client = make_client()
+        from .coach import make_writer, write_lesson
+        ask = make_writer(cfg)
         rep = repertoire.load(con, a.color)
         games_by_id = {g.id: g for g in collector.load_games(con)}
         kept = 0
         for key in rep.ranked(min_count=2)[:a.limit]:
             row = con.execute("SELECT data FROM analysis WHERE color = ? AND pos_key = ?", (a.color, key)).fetchone()
-            lesson, log = write_lesson(client, rep, key, games_by_id, cfg["player"], cfg["claude_model"],
+            lesson, log = write_lesson(ask, rep, key, games_by_id, cfg["player"],
                                        json.loads(row["data"]) if row else None)
             if lesson:
                 kept += 1

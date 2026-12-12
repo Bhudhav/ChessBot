@@ -1,4 +1,5 @@
-"""Writes short lessons with the Claude API, then has the verifier check them. One retry with the reasons."""
+"""Writes short lessons with a language model (Gemini or Claude), then has the verifier check them.
+One retry with the reasons. The model only writes words; every fact comes from the repertoire."""
 import json
 import os
 
@@ -46,15 +47,14 @@ def _parse(text):
     return json.loads(text[start:end + 1])
 
 
-def write_lesson(client, rep, key, games_by_id, player, model, analysis=None, max_attempts=2):
-    """Ask for a lesson, verify it, and retry once with the problems listed. Returns (lesson or None, log)."""
+def write_lesson(ask, rep, key, games_by_id, player, analysis=None, max_attempts=2):
+    """Ask for a lesson, verify it, and retry once with the problems listed. Returns (lesson or None, log).
+    `ask` is any function that takes a prompt and returns the model's text (see make_writer)."""
     facts = facts_for(rep, key, games_by_id, analysis)
     prompt = PROMPT.format(player=player, facts=json.dumps(facts, indent=1))
     log = []
     for attempt in range(1, max_attempts + 1):
-        reply = client.messages.create(model=model, max_tokens=600,
-                                       messages=[{"role": "user", "content": prompt}])
-        raw = reply.content[0].text
+        raw = ask(prompt) or ""
         try:
             lesson = _parse(raw)
             problems = verify_lesson(lesson, rep, key, games_by_id)
@@ -67,8 +67,38 @@ def write_lesson(client, rep, key, games_by_id, player, model, analysis=None, ma
     return None, log
 
 
-def make_client():
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise SystemExit("Set ANTHROPIC_API_KEY to write lessons. The drill works without it.")
-    import anthropic
-    return anthropic.Anthropic()
+def gemini_ask(client, model):
+    """Wrap a google-genai client as ask(prompt) -> text. Asks for JSON so replies parse cleanly."""
+    def ask(prompt):
+        reply = client.models.generate_content(model=model, contents=prompt,
+                                               config={"response_mime_type": "application/json"})
+        return reply.text
+    return ask
+
+
+def claude_ask(client, model):
+    """Wrap an Anthropic client as ask(prompt) -> text."""
+    def ask(prompt):
+        reply = client.messages.create(model=model, max_tokens=600,
+                                       messages=[{"role": "user", "content": prompt}])
+        return reply.content[0].text
+    return ask
+
+
+def make_writer(cfg):
+    """Build ask(prompt) -> text from config.json's coach_provider. Gemini has a free tier; Claude needs API credits."""
+    provider = cfg.get("coach_provider", "gemini")
+    if provider == "gemini":
+        key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        if not key:
+            raise SystemExit("Set GEMINI_API_KEY to write lessons. Get a free key at https://aistudio.google.com/apikey. "
+                             "The drill works without it.")
+        from google import genai
+        return gemini_ask(genai.Client(api_key=key), cfg["gemini_model"])
+    if provider == "claude":
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            raise SystemExit("Set ANTHROPIC_API_KEY to write lessons with Claude, or set coach_provider to gemini "
+                             "in config.json. The drill works without it.")
+        import anthropic
+        return claude_ask(anthropic.Anthropic(), cfg["claude_model"])
+    raise SystemExit(f"Unknown coach_provider {provider!r} in config.json. Use gemini or claude.")

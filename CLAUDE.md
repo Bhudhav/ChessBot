@@ -36,7 +36,7 @@ Every change goes planner -> tester -> coder -> reviewer, using the agents in `.
 - `python -m trainer tune`, then `python -m trainer build`
 - `python -m trainer score`
 - `python -m trainer analyse --stockfish /path/to/stockfish`
-- `ANTHROPIC_API_KEY=... python -m trainer lessons --limit 5`
+- `GEMINI_API_KEY=... python -m trainer lessons --limit 5` (free Gemini key; set `coach_provider` to `claude` to use `ANTHROPIC_API_KEY` instead)
 - `python -m trainer drill --color white`
 
 ## Never

@@ -20,14 +20,12 @@ class FakeEngine:
 
 
 class FakeClient:
-    """Returns the replies you give it, one per call, and remembers the prompts."""
+    """A stand-in language model: returns the replies you give it, one per call, and remembers the prompts."""
 
     def __init__(self, replies):
         self.replies, self.prompts = list(replies), []
-        self.messages = SimpleNamespace(create=self._create)
 
-    def _create(self, model, max_tokens, messages):
-        self.prompts.append(messages[-1]["content"])
+    def __call__(self, prompt):
+        self.prompts.append(prompt)
         text = self.replies.pop(0)
-        text = text if isinstance(text, str) else json.dumps(text)
-        return SimpleNamespace(content=[SimpleNamespace(text=text)])
+        return text if isinstance(text, str) else json.dumps(text)

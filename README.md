@@ -20,8 +20,16 @@ python -m trainer drill --color white
 Optional:
 ```
 python -m trainer analyse --stockfish /path/to/stockfish --color white
-ANTHROPIC_API_KEY=... python -m trainer lessons --color white --limit 5
+python -m trainer lessons --color white --limit 5
 ```
+Lessons need a model. The default is Gemini, which has a free tier:
+get a key at https://aistudio.google.com/apikey and set it before running `lessons`.
+```
+export GEMINI_API_KEY=...          # macOS / Linux
+$env:GEMINI_API_KEY="..."          # Windows PowerShell
+```
+To use Claude instead, set `"coach_provider": "claude"` in `config.json` and set `ANTHROPIC_API_KEY`.
+The verifier checks every lesson the same way whichever model writes it.
 
 ## How it improves itself
 `tune` holds back the player's newest games, builds the tree from the rest, and measures how often the tree's top move is the move the player really chose. It tries different recency half-lives and depths and keeps the best. Every trial is logged in `runs/tuning.jsonl`, so you can see the score change as new games arrive.
