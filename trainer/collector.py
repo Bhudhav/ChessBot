@@ -5,6 +5,7 @@ import io
 import json
 from dataclasses import dataclass, field
 
+import chess
 import chess.pgn
 
 
@@ -53,6 +54,8 @@ def read_games(pgn_text, player):
         if game is None:
             break
         if game.errors:  # python-chess found an illegal or unreadable move
+            continue
+        if game.board().fen() != chess.STARTING_FEN:  # Chess960 / Freestyle or a set-up position
             continue
         h = game.headers
         white, black = h.get("White", ""), h.get("Black", "")
