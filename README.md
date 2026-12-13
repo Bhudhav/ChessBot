@@ -20,8 +20,13 @@ python -m trainer drill --color white
 Optional:
 ```
 python -m trainer analyse --stockfish /path/to/stockfish --color white
-ANTHROPIC_API_KEY=... python -m trainer lessons --color white --limit 5
+python -m trainer lessons --color white --limit 5
 ```
+Lessons run through Claude Code on your Claude plan (Pro or higher), so no API key is needed.
+Install Claude Code and run `claude` once to log in. Each lesson uses some of your plan's usage,
+so start with a small `--limit`. If you hit the limit, the lessons already written are kept.
+To use the API instead, set `"coach_provider": "claude"` in `config.json` and set `ANTHROPIC_API_KEY`.
+The verifier checks every lesson the same way either way.
 
 ## How it improves itself
 `tune` holds back the player's newest games, builds the tree from the rest, and measures how often the tree's top move is the move the player really chose. It tries different recency half-lives and depths and keeps the best. Every trial is logged in `runs/tuning.jsonl`, so you can see the score change as new games arrive.
