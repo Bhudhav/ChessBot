@@ -28,3 +28,37 @@ def test_save_and_load_round_trip(con, games):
     assert collector.save_games(con, games) == 0  # already there
     loaded = collector.load_games(con, "white")
     assert len(loaded) == 28 and loaded == sorted(loaded, key=lambda g: (g.date, g.id))
+
+
+CHESS960 = """[Event "Freestyle Test"]
+[White "Test Player"]
+[Black "X"]
+[Result "*"]
+[Variant "Chess960"]
+[SetUp "1"]
+[FEN "bqnbrkrn/pppppppp/8/8/8/8/PPPPPPPP/BQNBRKRN w GEge - 0 1"]
+
+1. e4 e5 2. Ng3 Ng6 *
+
+"""
+
+NORMAL_WITH_FEN = """[Event "Normal Test"]
+[White "Test Player"]
+[Black "X"]
+[Result "*"]
+[SetUp "1"]
+[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"]
+
+1. e4 e5 *
+
+"""
+
+
+def test_chess960_game_is_skipped():
+    # 1.e4 e5 is also legal from the normal start, so without the check it would slip into the tree.
+    assert list(collector.read_games(CHESS960, "Test Player")) == []
+
+
+def test_standard_start_with_fen_header_is_kept():
+    games = list(collector.read_games(NORMAL_WITH_FEN, "Test Player"))
+    assert len(games) == 1 and games[0].moves == ["e2e4", "e7e5"]
