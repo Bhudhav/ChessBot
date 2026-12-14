@@ -9,5 +9,7 @@
     "half_life_days": [null, 365, 180, 90, 30],
     "max_plies": [8, 12, 16, 20]
   },
+  "coach_provider": "claude-code",
+  "claude_code_model": "sonnet",
   "claude_model": "claude-sonnet-5-5"
 }

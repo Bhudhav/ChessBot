@@ -1,4 +1,9 @@
+import json
+import os
+from types import SimpleNamespace
+
 import chess
+import pytest
 
 from fakes import FakeClient, FakeEngine
 from trainer import coach, drill, engine, repertoire
@@ -87,7 +92,7 @@ def test_coach_retries_with_problems_then_succeeds(white_rep, games):
     wrong = {"move_san": "Nf3", "times_played": 99, "games": stat.game_ids[:1], "text": "Nf3 is standard."}
     right = {"move_san": "Nf3", "times_played": stat.count, "games": stat.game_ids[:1], "text": "Nf3 hits e5."}
     client = FakeClient([wrong, right])
-    result, log = coach.write_lesson(client, white_rep, key, {g.id: g for g in games}, "Test Player", "test-model")
+    result, log = coach.write_lesson(client, white_rep, key, {g.id: g for g in games}, "Test Player")
     assert result == right and len(log) == 2
     assert "times_played is 99" in client.prompts[1]
 
@@ -95,7 +100,7 @@ def test_coach_retries_with_problems_then_succeeds(white_rep, games):
 def test_coach_drops_a_lesson_that_fails_twice(white_rep, games):
     key = after("e4", "e5")
     client = FakeClient(["not json at all", {"move_san": "Qh5", "times_played": 1, "games": [], "text": "x"}])
-    result, log = coach.write_lesson(client, white_rep, key, {g.id: g for g in games}, "Test Player", "test-model")
+    result, log = coach.write_lesson(client, white_rep, key, {g.id: g for g in games}, "Test Player")
     assert result is None and len(log) == 2
 
 
@@ -128,3 +133,56 @@ def test_interactive_session_with_scripted_answers(con, white_rep):
     assert result == {"right": 1, "wrong": 1}
     assert any("The main move is" in l for l in lines)
     assert len(drill.due_cards(con, "white", session=1)) >= 1  # the missed card is due again
+
+
+class _FakeRun:
+    """Stands in for subprocess.run. Records the call and returns what `claude -p --output-format json` prints."""
+
+    def __init__(self, result, is_error=False, returncode=0):
+        self.calls = []
+        self.out = json.dumps({"type": "result", "is_error": is_error, "result": result})
+        self.returncode = returncode
+
+    def __call__(self, cmd, **kw):
+        self.calls.append({"cmd": cmd, **kw})
+        return SimpleNamespace(returncode=self.returncode, stdout=self.out, stderr="")
+
+
+def test_claude_code_ask_runs_print_mode_without_tools():
+    run = _FakeRun('{"ok": true}')
+    ask = coach.claude_code_ask("claude", "sonnet", run=run)
+    assert ask("the prompt") == '{"ok": true}'
+    call = run.calls[0]
+    cmd = call["cmd"]
+    assert cmd[0] == "claude" and "-p" in cmd
+    assert cmd[cmd.index("--tools") + 1] == ""                 # no file or shell access
+    assert cmd[cmd.index("--output-format") + 1] == "json"
+    assert cmd[cmd.index("--model") + 1] == "sonnet"
+    assert "--system-prompt" in cmd                            # short prompt instead of the coding one
+    assert call["input"] == "the prompt"                       # prompt goes on stdin, not the command line
+    assert os.path.realpath(call["cwd"]) != os.path.realpath(os.getcwd())  # outside the repo
+
+
+def test_claude_code_ask_stops_on_error():
+    run = _FakeRun("You've hit your usage limit", is_error=True)
+    ask = coach.claude_code_ask("claude", None, run=run)
+    with pytest.raises(SystemExit, match="usage limit"):
+        ask("the prompt")
+    assert "--model" not in run.calls[0]["cmd"]                # no model set means Claude Code's default
+
+
+def test_make_writer_needs_claude_code_installed(monkeypatch):
+    monkeypatch.setattr(coach.shutil, "which", lambda name: None)
+    with pytest.raises(SystemExit, match="Claude Code"):
+        coach.make_writer({"coach_provider": "claude-code"})
+
+
+def test_make_writer_needs_claude_key(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="ANTHROPIC_API_KEY"):
+        coach.make_writer({"coach_provider": "claude", "claude_model": "m"})
+
+
+def test_make_writer_rejects_unknown_provider():
+    with pytest.raises(SystemExit, match="coach_provider"):
+        coach.make_writer({"coach_provider": "nope"})
