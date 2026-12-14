@@ -12,6 +12,12 @@ def split_holdout(games, n_test):
     return games[:-n_test], games[-n_test:]
 
 
+def visible_to_tuner(games, color, n_locked):
+    """The player's games in this colour minus the newest n_locked. Only the final score sees those."""
+    visible, _ = split_holdout([g for g in games if g.player_color == color], n_locked)
+    return visible
+
+
 def hit_rate(rep, test_games, max_plies):
     """Share of the player's moves (within max_plies) where the tree's top move is the move they played.
 
@@ -36,6 +42,7 @@ def hit_rate(rep, test_games, max_plies):
 
 
 def evaluate(games, color, n_test, max_plies, half_life_days):
+    """Build the tree from everything older than the newest n_test games, then score it on those."""
     train, test = split_holdout([g for g in games if g.player_color == color], n_test)
     rep = build(train, color, max_plies=max_plies, half_life_days=half_life_days)
     return hit_rate(rep, test, max_plies)

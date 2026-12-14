@@ -15,8 +15,8 @@ Code handles the facts. The language model only handles the words.
 `collector` -> `repertoire` -> `engine` -> `coach` -> `verifier` -> `drill`
 - `trainer/collector.py`: reads PGN files, keeps the player's games, removes duplicates.
 - `trainer/repertoire.py`: a move tree. For each position it stores what the player chose, how often, results, and a recency weight.
-- `trainer/score.py`: holds back the player's most recent games and measures how often the tree predicts the move they really played. This is the number that must go up.
-- `trainer/tune.py`: tries settings (recency half-life, depth) and keeps the one with the best held-out score. This is the self-improving loop.
+- `trainer/score.py`: locks away the player's newest games (`holdout_games` per colour) and measures how often the tree predicts the move they really played. This is the number that must go up, and only `score` may look at those games.
+- `trainer/tune.py`: tries settings (recency half-life, depth) on the `tune_games` just before the locked ones and keeps the best. This is the self-improving loop.
 - `trainer/engine.py`: Stockfish evaluations of the player's main lines.
 - `trainer/coach.py` and `trainer/verifier.py`: lesson writing and checking.
 - `trainer/drill.py`: Leitner-box drill. Lines you miss come back sooner.
