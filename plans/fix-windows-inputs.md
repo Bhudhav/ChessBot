@@ -14,3 +14,11 @@ Found on the user's PC:
 3. `.gitignore`: keep the Stockfish folder, .exe and .zip files out of the repo.
 
 Done when: `pytest -q` passes.
+
+## Follow-up: the real cause of the Game 1 split
+Checked against the user's actual file: line endings were fine. Game 1's broadcast PGN has two blank lines
+between its headers and its moves, and a PGN reader treats the second as the end of the game.
+1. `pgn.clean_text` squeezes every run of blank lines into one.
+   Test: `test_extra_blank_lines_after_the_headers_keep_the_game_whole`.
+2. `find` drops saved games that are no longer in the PGN (the nameless half of Game 1), and keeps the
+   saved games in round order. Test: `test_find_drops_saved_games_that_are_no_longer_in_the_pgn`.

@@ -65,7 +65,8 @@ def main(argv=None):
         paths = sorted({f for pat in (a.files or [cfg["pgn"]]) for f in glob.glob(pat)})
         if not paths:
             raise SystemExit(f"No PGN files found at {a.files or cfg['pgn']}. Download the match PGN first.")
-        games = pick(pgn.read_files(paths, cfg.get("player")), a.games)
+        all_games = pgn.read_files(paths, cfg.get("player"))
+        games = pick(all_games, a.games)
         if not games:
             raise SystemExit("No games to analyse. Check the PGN file and --games.")
         sf = a.stockfish or cfg.get("stockfish")
@@ -73,6 +74,12 @@ def main(argv=None):
             raise SystemExit("Tell me where Stockfish is: --stockfish C:\\path\\to\\stockfish.exe, "
                              "or set \"stockfish\" in config.json.")
         data = load_out(out_json)
+        in_pgn = {g.id for g in all_games}
+        stale = [g for g in data["games"] if g["id"] not in in_pgn]
+        if stale:  # e.g. a half-read game saved before a reading bug was fixed
+            print("Dropping saved games that are not in the PGN any more: " + ", ".join(g["label"] for g in stale))
+            data["games"] = [g for g in data["games"] if g["id"] in in_pgn]
+            save_out(out_json, data)
         done = {g["id"] for g in data["games"]}
         data["settings"] = {k: getattr(settings, k) for k in settings.__dataclass_fields__}
         data["title"], data["short_title"] = cfg.get("title"), cfg.get("short_title")
@@ -92,6 +99,8 @@ def main(argv=None):
                       f"{settings.max_loss_cp / 100} pawns, {st['candidates_checked']} checked move by move, "
                       f"{len(report['timelines'])} timelines kept ({time.time() - t0:.0f}s)")
                 data["games"] = [x for x in data["games"] if x["id"] != g.id] + [report]
+                order = {x.id: i for i, x in enumerate(all_games)}
+                data["games"].sort(key=lambda x: order.get(x["id"], len(order)))  # keep round order
                 save_out(out_json, data)  # saved after every game, so a long run can be stopped and resumed
         finally:
             engine.quit()

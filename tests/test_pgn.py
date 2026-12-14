@@ -70,3 +70,15 @@ def test_doubled_windows_line_endings_still_read_as_one_game(tmp_path):
     path.write_bytes(b"\xef\xbb\xbf" + text.replace("\n", "\r\r\n").encode())
     games = pgn.read_files([str(path)])
     assert len(games) == 1 and games[0].round == "1.1" and len(games[0].moves) == 6
+
+
+def test_extra_blank_lines_after_the_headers_keep_the_game_whole(tmp_path):
+    # The real Game 1 broadcast file has two blank lines between its headers and its moves. A PGN reader
+    # takes the second one as the end of the game, which split Game 1 into headers-only and a nameless game.
+    text = ('[Event "WCC"]\r\n[Round "1.1"]\r\n[White "A"]\r\n[Black "B"]\r\n[Result "1/2-1/2"]\r\n\r\n \r\n\r\n'
+            '1. e4 {[%clk 1:59:50]}  e5 2. Nf3 Nc6 1/2-1/2\r\n\r\n\r\n'
+            '[Event "WCC"]\r\n[Round "2.1"]\r\n[White "B"]\r\n[Black "A"]\r\n[Result "*"]\r\n\r\n1. d4 *\r\n')
+    path = tmp_path / "g.pgn"
+    path.write_bytes(text.encode())
+    games = pgn.read_files([str(path)])
+    assert [(g.round, len(g.moves)) for g in games] == [("1.1", 4), ("2.1", 1)]
