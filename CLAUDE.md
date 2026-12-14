@@ -1,26 +1,26 @@
-# Opening trainer: project brief for Claude Code
+# Timelines: project brief for Claude Code
 
 ## What this is
-A trainer that learns one chess player's openings from their real games and drills them with you.
-The player is a setting in `config.json`, so it works for any player.
+Replays every game of a chess match and finds the timelines each game could have taken: lines both players could really have played. It builds one web page to explore them.
+The match is a setting in `config.json`. Right now it is the 2026 World Championship, Gukesh vs Sindarov.
 
 ## The rule that matters most
 Code handles the facts. The language model only handles the words.
-- Moves, counts, results and dates come from python-chess reading real game files.
-- Stockfish scores positions.
-- The language model writes lesson text from facts it is given.
-- The verifier checks every lesson before anyone sees it: every move legal, every quoted game real, every count matching the data. A lesson that fails goes back to the coach with the reasons, once. If it fails again it is dropped.
+- python-chess reads the games and checks that every move is legal.
+- Stockfish decides what is plausible. Every move in a timeline, for both sides, must be within `max_loss_cp` (30 = 0.3 pawns) of Stockfish's best move in that position, checked on its own. A line stops at the first move that fails. Lines that end up too short are dropped.
+- "Interesting" is worked out in code (`timelines/tags.py`): changes who's better, sound sacrifice, different kind of game, only one good move.
+- Claude writes one short note per timeline from facts it is given. The checker (`timelines/verifier.py`) rejects any move or number that isn't in the facts. A failed note goes back once with the reasons. If it fails again it is dropped.
 
 ## How the pieces fit
-`collector` -> `repertoire` -> `engine` -> `coach` -> `verifier` -> `drill`
-- `trainer/collector.py`: reads PGN files, keeps the player's games, removes duplicates.
-- `trainer/repertoire.py`: a move tree. For each position it stores what the player chose, how often, results, and a recency weight.
-- `trainer/score.py`: locks away the player's newest games (`holdout_games` per colour) and measures how often the tree predicts the move they really played. This is the number that must go up, and only `score` may look at those games.
-- `trainer/tune.py`: tries settings (recency half-life, depth) on the `tune_games` just before the locked ones and keeps the best. This is the self-improving loop.
-- `trainer/engine.py`: Stockfish evaluations of the player's main lines.
-- `trainer/coach.py` and `trainer/verifier.py`: lesson writing and checking.
-- `trainer/drill.py`: Leitner-box drill. Lines you miss come back sooner.
-- `trainer/store.py`: one SQLite file, `data/trainer.db`.
+`pgn` -> `finder` (uses `engine` and `tags`) -> `coach` + `verifier` -> `page`
+- `timelines/pgn.py`: reads PGN files. Skips broken games, Chess960 and set-up positions, and duplicates.
+- `timelines/engine.py`: a thin layer over Stockfish. Scores are centipawns for the side to move.
+- `timelines/finder.py`: stage 1 ranks the moves in every real position and turns each move within `max_loss_cp` of the best (other than the one played) into a candidate. Stage 2 checks every move of the most promising candidates on its own.
+- `timelines/tags.py`: the four reasons a timeline is interesting, from boards and scores only.
+- `timelines/coach.py` and `timelines/verifier.py`: note writing and checking. Notes run through Claude Code on the user's Claude plan by default.
+- `timelines/page.py`: one self-contained HTML page. Nothing loaded from other sites.
+- `timelines/cli.py`: `find`, `show`, `explain`, `page`.
+Results go to `data/timelines.json`, saved after every game so a long run can stop and resume. The page goes to `site/index.html`.
 
 ## How we work
 Every change goes planner -> tester -> coder -> reviewer, using the agents in `.claude/agents/`.
@@ -28,25 +28,27 @@ Every change goes planner -> tester -> coder -> reviewer, using the agents in `.
 - Nothing is merged unless `pytest -q` passes.
 - The human reads the reviewer's report and makes the final merge decision.
 - Small commits, one task each.
+- Never loosen `max_loss_cp` or skip a check in `finder.verify` to get more timelines. If a change touches them, the plan must say the human asked for it.
 
 ## Commands
 - `pip install -r requirements.txt`
 - `pytest -q`
-- `python -m trainer ingest data/raw/*.pgn`
-- `python -m trainer tune`, then `python -m trainer build`
-- `python -m trainer score`
-- `python -m trainer analyse --stockfish /path/to/stockfish`
-- `python -m trainer lessons --limit 5` (runs through Claude Code on the user's Claude plan; set `coach_provider` to `claude` to use `ANTHROPIC_API_KEY` instead)
-- `python -m trainer drill --color white`
+- `python -m timelines find --stockfish /path/to/stockfish` (add `--quick` for a fast first look, `--games 10` for one game)
+- `python -m timelines show`
+- `python -m timelines explain --limit 10` (Claude Code on the user's Claude plan; set `coach_provider` to `claude` to use `ANTHROPIC_API_KEY` instead)
+- `python -m timelines page`
 
 ## Never
 - Never invent game data. Test games use fake player names.
 - Never commit API keys. Use environment variables.
 - Never call the real API or a real engine in tests. Use `tests/fakes.py`.
+- Never let the language model produce a move, an evaluation or a tag.
 
 ## Backlog (good first tasks)
-1. Filter games by time control, so blitz games don't mix with classical.
-2. Accept any move the player chose often, not only the top one, in the drill.
-3. Weight moves by results as well as recency, and let the tuner decide how much.
-4. A GitHub Actions job that runs the tests on every push, and the collector weekly.
-5. A web board for the drill (Flask + chessground), tested end to end with Claude in Chrome.
+1. On the page, draw Stockfish's best move as an arrow when the real move lost more than 0.3 pawns. (Store the best move's UCI in each ply first.)
+2. Let the page filter timelines by tag.
+3. Print an estimated run time before `find` starts, from the number of moves and the depths.
+4. Merge timelines that reach the same position by different move orders.
+5. Test the page end to end with Claude in Chrome: pick a game, walk a timeline, check the board matches the moves.
+
+The old opening trainer is kept on the `archive/opening-trainer-v1` branch.

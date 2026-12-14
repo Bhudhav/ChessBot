@@ -7,9 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(__file__))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(__file__))
 
-from trainer import collector, repertoire, store  # noqa: E402
-
-PLAYER = "Test Player"
+from timelines import pgn  # noqa: E402
 
 
 @pytest.fixture
@@ -20,14 +18,4 @@ def pgn_text():
 
 @pytest.fixture
 def games(pgn_text):
-    return list(collector.read_games(pgn_text, PLAYER))
-
-
-@pytest.fixture
-def con():
-    return store.connect(":memory:")
-
-
-@pytest.fixture
-def white_rep(games):
-    return repertoire.build(games, "white", max_plies=16, half_life_days=90)
+    return list(pgn.read_games(pgn_text))

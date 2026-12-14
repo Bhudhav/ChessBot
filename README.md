@@ -1,40 +1,50 @@
-# ChessBot: opening trainer
+# Timelines: Gukesh vs Sindarov, 2026
 
-Learns one chess player's openings from their real games, checks itself against games it hasn't seen, and drills you on them.
+What else could each game of the 2026 World Championship have become?
 
-## Quick start
-```
-pip install -r requirements.txt
-pytest -q                                   # 25 tests, no network needed
-```
-1. Download game files (PGN). Lichess broadcast pages let you download every game from an event as one file. Put them in `data/raw/`.
-2. Set `"player"` in `config.json` to part of the player's name as it appears in the files, for example `"Gukesh"`.
-3. Run:
-```
-python -m trainer ingest "data/raw/*.pgn"
-python -m trainer tune        # finds the settings that best predict games it hasn't seen
-python -m trainer build
-python -m trainer show --color white
-python -m trainer drill --color white
-```
-Optional:
-```
-python -m trainer analyse --stockfish /path/to/stockfish --color white
-python -m trainer lessons --color white --limit 5
-```
-Lessons run through Claude Code on your Claude plan (Pro or higher), so no API key is needed.
-Install Claude Code and run `claude` once to log in. Each lesson uses some of your plan's usage,
-so start with a small `--limit`. If you hit the limit, the lessons already written are kept.
-To use the API instead, set `"coach_provider": "claude"` in `config.json` and set `ANTHROPIC_API_KEY`.
-The verifier checks every lesson the same way either way.
+This tool replays every game and finds the other timelines: lines both players could really have played. Stockfish checks every move of every timeline, for both sides. Each move must be within 0.3 pawns of Stockfish's best move in that position, or the line stops there. The result is one web page where you pick a game, step through it, and walk the timelines next to the real game.
 
-## How it improves itself
-`tune` holds back the player's newest games, builds the tree from the rest, and measures how often the tree's top move is the move the player really chose. It tries different recency half-lives and depths and keeps the best. Every trial is logged in `runs/tuning.jsonl`, so you can see the score change as new games arrive.
+## Run it
 
-On the made-up test games the score goes from 75% with no recency weighting to 100% with it, because the made-up player switched from 1.d4 to 1.e4. Real games will score lower. That's the number to push up.
+1. **Get Stockfish.** Download it for your computer from stockfishchess.org. On Windows, unzip it and note where `stockfish.exe` is.
+2. **Get the games.** Download the match PGN (for example "Download all games" on the Lichess broadcast) and save it as `data/raw/wcc2026.pgn`.
+3. **Run a quick first look at one game:**
+   ```
+   pip install -r requirements.txt
+   pytest -q
+   python -m timelines find --stockfish C:\path\to\stockfish.exe --games 10 --quick
+   python -m timelines page
+   ```
+   Open `site/index.html` in your browser.
+4. **Run the full match.** Drop `--quick` and `--games`. It saves after every game, so you can stop it and run the same command again to carry on. The full run takes a while, depending on your computer. `threads` in `config.json` lets Stockfish use more CPU cores.
+5. **Optional: Claude's notes.** `python -m timelines explain --limit 10`, then `python -m timelines page` again. This uses Claude Code on your Claude plan. Run `claude` once first to log in.
 
-## Why the language model can't make things up
-The coach only gets facts from the database. Every lesson goes through `trainer/verifier.py`: the move must be one the player chose, the count must match, every cited game must exist and reach that position, and every move named in the text must be legal there. A failed lesson goes back once with the reasons, then gets dropped.
+`python -m timelines show` prints the timelines in the terminal.
 
-## Building it further with Claude Code
-`CLAUDE.md` is the project brief. `.claude/agents/` has four agents: planner, tester, coder, reviewer. The backlog in `CLAUDE.md` lists good first tasks.
+## How it decides
+
+**Plausible.** In each real position, Stockfish ranks its top moves. Any move within 0.3 pawns of the best one, other than the move that was played, starts a candidate timeline, using Stockfish's own continuation. The first 5 moves are skipped as opening preparation.
+
+**Checked.** The most promising candidates are replayed move by move. Every move, for both sides, is checked again on its own: it must be within 0.3 pawns of Stockfish's best move in that position. The line stops at the first move that fails. Lines shorter than 6 plies are dropped.
+
+**Interesting.** A timeline needs at least one of these, all worked out in code:
+- **Changes who's better:** it ends with a different side better than the real game at the same point, by at least a pawn.
+- **Sound sacrifice:** the side that branched ends down at least the exchange, and Stockfish still rates every move fine.
+- **Different kind of game:** queens come off (or stay on), the kings end up on opposite wings, or at least 3 pawns stand on other squares.
+- **Only one good move:** somewhere in the line, every other move was at least 1.5 pawns worse.
+
+All of these numbers are settings in `config.json`.
+
+## Where the AI fits
+
+Language models are not reliable at calculating chess, so Claude does none of the chess here.
+- python-chess reads the games and checks that every move is legal.
+- Stockfish finds and checks every timeline.
+- Code decides what counts as interesting.
+- Claude writes a short note for each timeline from the facts it is given. A checker rejects any note that names a move or a number that isn't in those facts. A note gets one retry, then it is dropped.
+
+The code was built with Claude Code agents: a planner, a tester who writes the failing test first, a coder and a reviewer. A human makes every merge decision.
+
+Engine scores at a fixed depth can change with a deeper search. Treat them as strong estimates, not proof.
+
+The earlier opening trainer is kept on the `archive/opening-trainer-v1` branch.
