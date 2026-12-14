@@ -21,6 +21,16 @@ This tool replays every game and finds the other timelines: lines both players c
 
 `python -m timelines show` prints the timelines in the terminal.
 
+## The web app (web/)
+
+`web/` is a Next.js app that shows the same data with a richer interface. `python -m timelines page` copies `data/timelines.json` into `web/public/` for it. To run it you need Node.js (on Windows: `winget install OpenJS.NodeJS.LTS`), then:
+```
+cd web
+npm install
+npm run dev
+```
+Open http://localhost:3000. `npm run build` writes a static site to `web/out/` that any static host (Vercel, GitHub Pages) can serve.
+
 ## How it decides
 
 **Plausible.** In each real position, Stockfish ranks its top moves. Any move within 0.3 pawns of the best one, other than the move that was played, starts a candidate timeline, using Stockfish's own continuation. The first 5 moves are skipped as opening preparation.
