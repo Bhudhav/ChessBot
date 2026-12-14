@@ -20,6 +20,7 @@ Code handles the facts. The language model only handles the words.
 - `timelines/coach.py` and `timelines/verifier.py`: note writing and checking. Notes run through Claude Code on the user's Claude plan by default.
 - `timelines/page.py`: one self-contained HTML page. Nothing loaded from other sites.
 - `timelines/cli.py`: `find`, `show`, `explain`, `page`.
+- `web/`: a Next.js static app (first version from v0) that reads `web/public/timelines.json`. `page` copies the data there. The same honesty rules apply: it shows only what is in the data.
 Results go to `data/timelines.json`, saved after every game so a long run can stop and resume. The page goes to `site/index.html`.
 
 ## How we work

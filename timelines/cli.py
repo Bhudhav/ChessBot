@@ -2,6 +2,7 @@ import argparse
 import glob
 import json
 import os
+import shutil
 import sys
 import time
 
@@ -126,6 +127,10 @@ def main(argv=None):
         with open(out, "w", encoding="utf-8") as f:
             f.write(page.render(data))
         print(f"Wrote {out}. Open it in your browser.")
+        web_public = cfg.get("web_public", "web/public")
+        if os.path.isdir(web_public):  # the Next.js app in web/ reads the same data
+            shutil.copyfile(out_json, os.path.join(web_public, "timelines.json"))
+            print(f"Copied the data to {web_public}/timelines.json. In web/: npm install, then npm run dev.")
 
     elif a.cmd == "show":
         data = load_out(out_json)
