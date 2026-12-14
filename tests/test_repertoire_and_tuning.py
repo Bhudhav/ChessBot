@@ -45,7 +45,22 @@ def test_unseen_positions_count_as_misses(games):
 
 def test_tuner_finds_that_recency_matters(games, tmp_path):
     grid = {"half_life_days": [None, 90], "max_plies": [8]}
-    best, trials = tune.tune(games, "white", grid, n_test=8, log_path=str(tmp_path / "t.jsonl"))
+    best, trials = tune.tune(games, "white", grid, n_tune=4, n_locked=8, log_path=str(tmp_path / "t.jsonl"))
     flat = next(t for t in trials if t["half_life_days"] is None)
     assert best["half_life_days"] == 90 and best["hit_rate"] > flat["hit_rate"]
     assert len((tmp_path / "t.jsonl").read_text().splitlines()) == 2
+
+
+def test_tuning_never_sees_the_locked_games(games, monkeypatch):
+    # The newest games are the final exam. If the tuner sees them, the final score is flattering.
+    _, locked = score.split_holdout([g for g in games if g.player_color == "white"], 8)
+    locked_ids = {g.id for g in locked}
+    seen = set()
+
+    def spy(given, color, n_test, max_plies, half_life_days):
+        seen.update(g.id for g in given)
+        return {"hit_rate": 0.0, "coverage": 0.0, "moves_tested": 0}
+
+    monkeypatch.setattr(tune, "evaluate", spy)
+    tune.tune(games, "white", {"half_life_days": [None], "max_plies": [8]}, n_tune=4, n_locked=8)
+    assert seen and not (seen & locked_ids)

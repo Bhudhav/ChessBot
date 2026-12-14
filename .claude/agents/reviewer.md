@@ -13,5 +13,6 @@ Check the change against this list and report each item as pass or fail with a f
 5. No secrets, keys or personal data in the diff.
 6. Names are clear, and anything surprising has a one-line comment.
 7. The tests would catch the change being reverted.
+8. The locked test games stay locked. Any change to `trainer/score.py`, how games are split, or `holdout_games` / `tune_games` in config.json fails this item unless the plan says the human asked for it. A hit rate that went up because the test changed is not progress.
 
 End with one line: APPROVE, or CHANGES NEEDED with the list. The human makes the final merge decision.

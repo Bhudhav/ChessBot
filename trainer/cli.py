@@ -17,9 +17,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="trainer")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("ingest", help="read PGN files"); s.add_argument("files", nargs="+")
-    sub.add_parser("tune", help="find the settings that best predict held-out games")
+    sub.add_parser("tune", help="find the settings that best predict the tuning games (never the locked ones)")
     sub.add_parser("build", help="build the repertoire with the current settings")
-    sub.add_parser("score", help="held-out hit rate with the current settings")
+    sub.add_parser("score", help="final hit rate on the locked newest games, with the current settings")
     s = sub.add_parser("show", help="print the main lines"); s.add_argument("--color", default="white"); s.add_argument("--limit", type=int, default=15)
     s = sub.add_parser("analyse", help="Stockfish on the main lines"); s.add_argument("--stockfish", required=True); s.add_argument("--color", default="white"); s.add_argument("--depth", type=int, default=18)
     s = sub.add_parser("lessons", help="write verified lessons with Claude (see coach_provider in config.json)"); s.add_argument("--color", default="white"); s.add_argument("--limit", type=int, default=5)
@@ -40,8 +40,10 @@ def main(argv=None):
     elif a.cmd == "tune":
         games = collector.load_games(con)
         for color in ("white", "black"):
-            best, trials = tune.tune(games, color, cfg["tune_grid"], cfg["holdout_games"], "runs/tuning.jsonl")
-            print(f"\n{color}: half-life  depth  hit rate  coverage")
+            best, trials = tune.tune(games, color, cfg["tune_grid"], cfg["tune_games"], cfg["holdout_games"],
+                                     "runs/tuning.jsonl")
+            print(f"\n{color}: scored on {cfg['tune_games']} tuning games ({cfg['holdout_games']} newest stay locked)")
+            print("   half-life  depth  hit rate  coverage")
             for t in trials:
                 mark = "  <- best" if t is best else ""
                 print(f"  {str(t['half_life_days']):>9}  {t['max_plies']:>5}  {t['hit_rate']:8.1%}  {t['coverage']:8.1%}{mark}")
@@ -65,7 +67,8 @@ def main(argv=None):
             best = store.get_meta(con, f"best_{color}") or {}
             r = evaluate(games, color, cfg["holdout_games"], best.get("max_plies", cfg["max_plies"]),
                          best.get("half_life_days", cfg["half_life_days"]))
-            print(f"{color}: hit rate {r['hit_rate']:.1%}, coverage {r['coverage']:.1%}, {r['moves_tested']} moves tested")
+            print(f"{color}: hit rate {r['hit_rate']:.1%}, coverage {r['coverage']:.1%}, "
+                  f"{r['moves_tested']} moves tested on the {cfg['holdout_games']} locked newest games")
 
     elif a.cmd == "show":
         rep = repertoire.load(con, a.color)
