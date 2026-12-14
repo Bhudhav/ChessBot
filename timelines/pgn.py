@@ -70,12 +70,19 @@ def read_games(pgn_text, player=None):
                    h.get("Event", ""), h.get("Round", ""), uci)
 
 
+def clean_text(raw):
+    """PGN bytes to text: drop a BOM and make every line ending a plain \n. Files copied around on
+    Windows can end lines with \r\r\n, which would otherwise read as a blank line and split a game."""
+    text = raw.decode("utf-8-sig", errors="replace")
+    return text.replace("\r\r\n", "\n").replace("\r\n", "\n").replace("\r", "\n")
+
+
 def read_files(paths, player=None):
     """All games from several PGN files, each once, in round order where rounds are numbers."""
     out, seen = [], set()
     for path in paths:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for g in read_games(f.read(), player):
+        with open(path, "rb") as f:
+            for g in read_games(clean_text(f.read()), player):
                 if g.id not in seen:
                     seen.add(g.id)
                     out.append(g)

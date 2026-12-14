@@ -59,3 +59,14 @@ def test_chess960_game_is_skipped():
 def test_standard_start_with_fen_header_is_kept():
     games = list(pgn.read_games(NORMAL_WITH_FEN))
     assert len(games) == 1 and games[0].moves == ["e2e4", "e7e5"]
+
+
+def test_doubled_windows_line_endings_still_read_as_one_game(tmp_path):
+    # Seen on Windows: \r\n written in text mode becomes \r\r\n, which Python reads as a blank line
+    # between the headers and the moves, splitting one game into two.
+    text = ('[Event "WCC"]\n[Round "1.1"]\n[White "A"]\n[Black "B"]\n[Result "1/2-1/2"]\n\n'
+            '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1/2-1/2\n')
+    path = tmp_path / "w.pgn"
+    path.write_bytes(b"\xef\xbb\xbf" + text.replace("\n", "\r\r\n").encode())
+    games = pgn.read_files([str(path)])
+    assert len(games) == 1 and games[0].round == "1.1" and len(games[0].moves) == 6
