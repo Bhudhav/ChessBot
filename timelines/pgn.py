@@ -3,6 +3,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import re
 from dataclasses import dataclass, field
 
 import chess
@@ -74,7 +75,10 @@ def clean_text(raw):
     """PGN bytes to text: drop a BOM and make every line ending a plain \n. Files copied around on
     Windows can end lines with \r\r\n, which would otherwise read as a blank line and split a game."""
     text = raw.decode("utf-8-sig", errors="replace")
-    return text.replace("\r\r\n", "\n").replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("\r\r\n", "\n").replace("\r\n", "\n").replace("\r", "\n")
+    # Some broadcast files put two or more blank lines between the headers and the moves. A PGN reader
+    # takes the second blank line as the end of the game, so squeeze every run of blank lines into one.
+    return re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", text)
 
 
 def read_files(paths, player=None):

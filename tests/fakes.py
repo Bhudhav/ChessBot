@@ -47,6 +47,9 @@ class FakeEngine:
             infos.append({"pv": pv, "score": chess.engine.PovScore(chess.engine.Cp(self.score(board, m)), board.turn)})
         return infos if multipv is not None else infos[0]
 
+    def quit(self):
+        pass
+
 
 class FakeClient:
     """A stand-in language model: returns the replies you give it, one per call, and remembers the prompts."""
