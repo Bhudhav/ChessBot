@@ -4,3 +4,7 @@ data/*.db
 data/raw/*.pgn
 runs/
 .env
+stockfish/
+*.exe
+*.zip
+*.tmp

@@ -1,4 +1,5 @@
 """A thin layer over Stockfish (through python-chess). Every score is in centipawns for the side to move."""
+import os
 from dataclasses import dataclass
 
 import chess
@@ -34,8 +35,28 @@ def move_score(engine, board, uci, depth):
     return _cp(info, board.turn)
 
 
+def resolve_stockfish(path):
+    """The Stockfish program, given either the program itself or the folder it was unzipped into."""
+    if path and os.path.isfile(path):
+        return path
+    if path and os.path.isfile(path + ".exe"):
+        return path + ".exe"
+    if path and os.path.isdir(path):
+        found = []
+        for root, _, files in os.walk(path):
+            for name in files:
+                low = name.lower()
+                if low.startswith("stockfish") and (low.endswith(".exe") or "." not in low):
+                    found.append(os.path.join(root, name))
+        if found:
+            return min(found, key=lambda f: (f.count(os.sep), len(f)))  # the one nearest the top
+        raise SystemExit(f"{path} is a folder with no Stockfish program in it. Download Stockfish from "
+                         "stockfishchess.org, unzip it, and point --stockfish at the folder or the .exe inside.")
+    raise SystemExit(f"Can't find Stockfish at {path!r}. Point --stockfish at the .exe, or the folder it came in.")
+
+
 def open_stockfish(path, threads=None, hash_mb=None):
-    engine = chess.engine.SimpleEngine.popen_uci(path)
+    engine = chess.engine.SimpleEngine.popen_uci(resolve_stockfish(path))
     options = {}
     if threads:
         options["Threads"] = threads
